@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>บันทึกยอดการผลิต</title>
+    <!-- ใช้ Tailwind CSS เพื่อให้ฟอร์มสวยและปุ่มใหญ่ กดง่ายบนมือถือ -->
+    <script src="https://jsdelivr.net"></script>
+    <!-- ดึง LINE LIFF SDK มาใช้งาน -->
+    <script src="https://line-scdn.net"></script>
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="max-w-md mx-auto bg-white p-6 rounded-2xl shadow-lg">
+        <h2 class="text-xl font-bold text-center mb-6 text-blue-600">📝 ฟอร์มบันทึกยอดผลิตประจำวัน</h2>
+
+        <div class="mb-4 bg-blue-50 p-3 rounded-lg text-sm text-gray-700">
+            <p>ผู้บันทึก: <span id="empName" class="font-bold">กำลังโหลด...</span></p>
+            <input type="hidden" id="lineUserId">
+        </div>
+
+        <form id="prodForm" onsubmit="submitForm(event)">
+            <div class="mb-4">
+                <label class="block text-gray-700 font-semibold mb-1">ไลน์การผลิต</label>
+                <select id="lineNo" class="w-full p-3 border rounded-xl" required>
+                    <option value="">-- เลือกไลน์ผลิต --</option>
+                    <option value="Line 1">Line 1</option>
+                    <option value="Line 2">Line 2</option>
+                    <option value="Line 3">Line 3</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 font-semibold mb-1">รหัสสินค้า / ชื่อสินค้า</label>
+                <input type="text" id="productId" class="w-full p-3 border rounded-xl" placeholder="เช่น PD-001" required>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div>
+                    <label class="block text-gray-700 text-xs font-semibold mb-1">เป้าหมาย (ตัวเลข)</label>
+                    <input type="number" id="targetQty" class="w-full p-3 border rounded-xl" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 text-xs font-semibold mb-1">ผลิตได้จริง</label>
+                    <input type="number" id="actualQty" class="w-full p-3 border rounded-xl" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 text-xs font-semibold mb-1">ยอดเสีย (Defect)</label>
+                    <input type="number" id="defectQty" class="w-full p-3 border rounded-xl" defaultValue="0" required>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-gray-700 font-semibold mb-1">หมายเหตุ / ปัญหาที่พบ</label>
+                <textarea id="notes" class="w-full p-3 border rounded-xl" rows="2" placeholder="เช่น เครื่องจักรหยุด 15 นาที"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-600 text-white p-4 rounded-xl font-bold text-lg shadow-md hover:bg-blue-700">
+                📤 ส่งข้อมูลบันทึกยอด
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const LIFF_ID = "ใส่_LIFF_ID_ที่ได้จากเฟสที่3_ตรงนี้"; 
+        const GAS_URL = "ใส่_URL_Web_App_ของ_Google_Apps_Script_ที่ได้จากเฟสที่1_ตรงนี้";
+
+        // 1. เปิดใช้งาน LIFF และดึงข้อมูลพนักงานพิมพ์อัตโนมัติ
+        liff.init({ liffId: LIFF_ID })
+            .then(() => {
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                } else {
+                    liff.getProfile().then(profile => {
+                        document.getElementById("empName").innerText = profile.displayName;
+                        document.getElementById("lineUserId").value = profile.userId;
+                    });
+                }
+            }).catch(err => console.error(err));
+
+        // 2. ฟังก์ชันยิงข้อมูลเข้า Google Sheets เมื่อกดปุ่มส่ง
+        function submitForm(event) {
+            event.preventDefault();
+
+            const payload = {
+                lineUserId: document.getElementById("lineUserId").value,
+                employeeName: document.getElementById("empName").innerText,
+                lineNo: document.getElementById("lineNo").value,
+                productId: document.getElementById("productId").value,
+                targetQty: document.getElementById("targetQty").value,
+                actualQty: document.getElementById("actualQty").value,
+                defectQty: document.getElementById("defectQty").value,
+                notes: document.getElementById("notes").value
+            };
+
+            fetch(gasUrl, {
+                method: "POST",
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(result => {
+                if(result.status === "success") {
+                    alert("บันทึกข้อมูลเข้า Google Sheets สำเร็จ!");
+                    liff.closeWindow(); // ปิดหน้าจอ LIFF ทันที
+                } else {
+                    alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+                }
+            }).catch(err => alert("Error: " + err));
+        }
+    </script>
+</body>
+</html>
